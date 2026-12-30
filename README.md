@@ -4,7 +4,7 @@
 
 **A calm, distraction-free Mandala Chart app for turning big goals into simple daily steps — one clean 3×3 grid at a time.**
 
-![Version](https://img.shields.io/badge/version-1.3.0-2E5458?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.4.0-2E5458?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS--ready-3E7D65?style=flat-square)
 ![Storage](https://img.shields.io/badge/offline--first-100%25%20local-52606D?style=flat-square)
 ![Built with](https://img.shields.io/badge/built%20with-Flutter%20%26%20Dart-02569B?style=flat-square)
@@ -98,7 +98,7 @@ No clutter. No noise. Just the exact step you are working on right now.
 
 # Technical Overview
 
-> The section below is for developers and anyone interested in the software, tools, programming languages, and architecture behind **RISI CHART v1.3.0**.
+> The section below is for developers and anyone interested in the software, tools, programming languages, and architecture behind **RISI CHART v1.4.0**.
 
 ## Tech Stack & Tools
 
@@ -222,14 +222,19 @@ build/app/outputs/flutter-apk/app-release.apk
 
 ---
 
-## Automated Cloud Releases & In-App Updates (Private Repo)
+## Automated Cloud Releases & In-App Updates
 
 RISI CHART includes a **GitHub Actions** workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) that automatically analyzes, tests, builds, signs, and publishes an APK to **GitHub Releases** whenever you push a version tag:
 
 ```bash
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.4.0
+git push origin v1.4.0
 ```
+
+### One-Tap Updates on Your Phone
+Open **RISI CHART → Settings → Updates → Check for updates**.
+- Pulls directly from public **GitHub Releases** — **no token or login required**.
+- Downloads the APK with live progress and launches Android's installer directly.
 
 ### One-Time Release Signing Setup (Recommended)
 To let every new APK install cleanly **over** your existing phone app (keeping all saved charts):
@@ -244,13 +249,6 @@ To let every new APK install cleanly **over** your existing phone app (keeping a
    - `ANDROID_KEY_PASSWORD`
 
 *(Keystores and `android/key.properties` are ignored in `.gitignore` and never committed.)*
-
-### Using In-App Updates While This Repo Is Private
-1. On GitHub, go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens**.
-2. Create a read-only token scoped **only** to `Risi26/RISI-CHART` with **`Contents: Read-only`**.
-3. On your phone, open **RISI CHART → Settings → Updates → Private repo access token**, paste the token once, then tap **Check for updates** anytime.
-   - The token stays stored locally on your device.
-   - When downloading APK assets from GitHub Releases, the updater automatically strips the `Authorization` header before following redirects to object storage.
 
 ---
 

@@ -16,62 +16,6 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _checkingUpdate = false;
 
-  Future<void> _configureUpdateToken() async {
-    final controller = TextEditingController(
-      text: widget.viewModel.settings.githubUpdateToken,
-    );
-    final updated = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('GitHub Read-Only Token'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Needed only while Risi26/RISI-CHART is private. Create a fine-grained token with Contents: Read-only access for this repo. It stays saved only on this phone.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: context.risi.subtleText,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: const InputDecoration(
-                labelText: 'Token',
-                hintText: 'github_pat_...',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (widget.viewModel.settings.githubUpdateToken.isNotEmpty)
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(''),
-              child: const Text('Clear'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (updated != null) {
-      await widget.viewModel.setGithubUpdateToken(updated);
-    }
-  }
-
   Future<void> _checkForUpdates() async {
     if (_checkingUpdate) return;
     setState(() => _checkingUpdate = true);
@@ -441,45 +385,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _SectionHeader(label: 'Updates (GitHub Releases)'),
                     Card(
                       margin: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: _checkingUpdate
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.system_update_rounded),
-                            title: const Text('Check for updates'),
-                            subtitle: Text(
-                              'Installed: v${widget.viewModel.installedVersion}',
-                            ),
-                            onTap: _checkingUpdate ? null : _checkForUpdates,
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: const Icon(Icons.key_rounded),
-                            title: const Text('Private repo access token'),
-                            subtitle: Text(
-                              settings.githubUpdateToken.isEmpty
-                                  ? 'Not set (required for private repo)'
-                                  : 'Saved locally on this device',
-                            ),
-                            trailing: Icon(
-                              settings.githubUpdateToken.isEmpty
-                                  ? Icons.chevron_right_rounded
-                                  : Icons.check_circle_rounded,
-                              size: 19,
-                              color: settings.githubUpdateToken.isEmpty
-                                  ? palette.subtleText
-                                  : palette.doneAccent,
-                            ),
-                            onTap: _configureUpdateToken,
-                          ),
-                        ],
+                      child: ListTile(
+                        leading: _checkingUpdate
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.system_update_rounded),
+                        title: const Text('Check for updates'),
+                        subtitle: Text(
+                          'Installed: v${widget.viewModel.installedVersion}',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: _checkingUpdate ? null : _checkForUpdates,
                       ),
                     ),
                     const SizedBox(height: 20),

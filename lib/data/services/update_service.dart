@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Metadata for a release discovered on GitHub Releases.
+/// Metadata for a release discovered on public GitHub Releases.
 @immutable
 class ReleaseInfo {
   const ReleaseInfo({
@@ -14,7 +14,7 @@ class ReleaseInfo {
     required this.version,
     required this.releaseNotes,
     required this.assetName,
-    required this.assetApiUrl,
+    required this.downloadUrl,
     required this.assetSizeBytes,
     required this.htmlUrl,
   });
@@ -23,14 +23,13 @@ class ReleaseInfo {
   final String version;
   final String releaseNotes;
   final String assetName;
-  final String assetApiUrl;
+  final String downloadUrl;
   final int assetSizeBytes;
   final String htmlUrl;
 }
 
-/// Checks GitHub Releases (supports private repos via user-provided read-only
-/// token), downloads APK assets cleanly without forwarding auth headers to S3,
-/// and invokes Android's native package installer.
+/// Checks public GitHub Releases, downloads APK assets with live progress,
+/// and launches Android's native package installer.
 class UpdateService {
   UpdateService({
     this.owner = 'Risi26',
@@ -53,7 +52,7 @@ class UpdateService {
     } catch (_) {
       // Fallback for non-Android platforms or unit tests.
     }
-    return '1.3.0';
+    return '1.4.0';
   }
 
   /// Strips leading 'v'/'V' and optional '+build' suffix for clean comparison.
@@ -91,8 +90,7 @@ class UpdateService {
     return 0;
   }
 
-  Future<ReleaseInfo> fetchLatestRelease({String? token}) async {
-    final trimmedToken = token?.trim() ?? '';
+  Future<ReleaseInfo> fetchLatestRelease() async {
     final uri = Uri.https('api.github.com', '/repos/$owner/$repo/releases/latest');
     final client = HttpClient();
     client.connectionTimeout = const Duration(seconds: 15);
@@ -101,26 +99,13 @@ class UpdateService {
       final req = await client.getUrl(uri);
       req.headers.set(HttpHeaders.userAgentHeader, 'RISI-CHART-Updater');
       req.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
-      if (trimmedToken.isNotEmpty) {
-        req.headers.set(
-          HttpHeaders.authorizationHeader,
-          'Bearer $trimmedToken',
-        );
-      }
 
       final res = await req.close();
       final body = await res.transform(utf8.decoder).join();
 
-      if (res.statusCode == 401 || res.statusCode == 403) {
-        throw const HttpException(
-          'GitHub token was rejected or does not have Contents (read) access.',
-        );
-      }
       if (res.statusCode == 404) {
         throw HttpException(
-          trimmedToken.isEmpty
-              ? 'No public release found. Because this repo is private, add a read-only GitHub token first.'
-              : 'No published GitHub release found yet for $owner/$repo.',
+          'No published release found yet for $owner/$repo.',
         );
       }
       if (res.statusCode != 200) {
@@ -159,7 +144,7 @@ class UpdateService {
         version: normalizeVersion(tagName),
         releaseNotes: releaseNotes.trim(),
         assetName: (apkAsset['name'] as String?) ?? 'risi_chart_update.apk',
-        assetApiUrl: (apkAsset['url'] as String?) ?? '',
+        downloadUrl: (apkAsset['browser_download_url'] as String?) ?? '',
         assetSizeBytes: (apkAsset['size'] as int?) ?? 0,
         htmlUrl: htmlUrl,
       );
@@ -168,61 +153,23 @@ class UpdateService {
     }
   }
 
-  /// Downloads the APK asset to cache/updates and strips the Authorization header
-  /// when following GitHub's redirect to its signed S3 download URL.
+  /// Downloads the public APK asset to cache/updates while reporting progress.
   Future<String> downloadApk({
     required ReleaseInfo release,
-    String? token,
     required void Function(double progress) onProgress,
   }) async {
-    final trimmedToken = token?.trim() ?? '';
-    if (release.assetApiUrl.isEmpty) {
-      throw const HttpException('Missing release asset download URL.');
+    if (release.downloadUrl.isEmpty) {
+      throw const HttpException('Missing release APK download URL.');
     }
 
     final client = HttpClient();
     client.connectionTimeout = const Duration(seconds: 20);
 
     try {
-      var currentUri = Uri.parse(release.assetApiUrl);
-      var includeAuth = trimmedToken.isNotEmpty;
-      HttpClientResponse? response;
+      final req = await client.getUrl(Uri.parse(release.downloadUrl));
+      req.headers.set(HttpHeaders.userAgentHeader, 'RISI-CHART-Updater');
+      final response = await req.close();
 
-      for (var redirects = 0; redirects < 5; redirects++) {
-        final req = await client.getUrl(currentUri);
-        req.followRedirects = false;
-        req.headers.set(HttpHeaders.userAgentHeader, 'RISI-CHART-Updater');
-        if (redirects == 0) {
-          req.headers.set(
-            HttpHeaders.acceptHeader,
-            'application/octet-stream',
-          );
-        }
-        if (includeAuth && trimmedToken.isNotEmpty) {
-          req.headers.set(
-            HttpHeaders.authorizationHeader,
-            'Bearer $trimmedToken',
-          );
-        }
-
-        final res = await req.close();
-        if (res.isRedirect && res.headers.value('location') != null) {
-          final nextUri = currentUri.resolve(res.headers.value('location')!);
-          // Drain redirect response before opening next connection.
-          await res.drain<void>();
-          // Never forward GitHub Bearer token to external object storage (S3).
-          includeAuth = nextUri.host == 'api.github.com' &&
-              trimmedToken.isNotEmpty;
-          currentUri = nextUri;
-          continue;
-        }
-        response = res;
-        break;
-      }
-
-      if (response == null) {
-        throw const HttpException('Too many redirects while downloading APK.');
-      }
       if (response.statusCode != 200) {
         throw HttpException(
           'APK download failed (HTTP ${response.statusCode}).',

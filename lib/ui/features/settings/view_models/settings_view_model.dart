@@ -29,7 +29,7 @@ class SettingsViewModel extends ChangeNotifier {
   AppSettings _settings = const AppSettings();
   AppSettings get settings => _settings;
 
-  String _installedVersion = '1.3.0';
+  String _installedVersion = '1.4.0';
   String get installedVersion => _installedVersion;
 
   bool _isLoaded = false;
@@ -137,18 +137,10 @@ class SettingsViewModel extends ChangeNotifier {
     return _repository.importProjectsFromJson(content);
   }
 
-  Future<void> setGithubUpdateToken(String token) async {
-    _settings = _settings.copyWith(githubUpdateToken: token.trim());
-    notifyListeners();
-    await _settingsService.saveSettings(_settings);
-  }
-
-  /// Checks GitHub Releases and returns the latest [ReleaseInfo] if newer than
-  /// the installed version, or null if already up to date.
+  /// Checks public GitHub Releases and returns the latest [ReleaseInfo] if
+  /// newer than the installed version, or null if already up to date.
   Future<({ReleaseInfo? update, String latestVersion})> checkForUpdate() async {
-    final latest = await _updateService.fetchLatestRelease(
-      token: _settings.githubUpdateToken,
-    );
+    final latest = await _updateService.fetchLatestRelease();
     final comparison = UpdateService.compareVersions(
       _installedVersion,
       latest.version,
@@ -165,7 +157,6 @@ class SettingsViewModel extends ChangeNotifier {
   }) {
     return _updateService.downloadApk(
       release: release,
-      token: _settings.githubUpdateToken,
       onProgress: onProgress,
     );
   }

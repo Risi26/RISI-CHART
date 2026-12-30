@@ -117,6 +117,7 @@ class RisiThemes {
   static const warmPaperId = 'warm_paper';
   static const softSageId = 'soft_sage';
   static const midnightOledId = 'midnight_oled';
+  static const sakuraId = 'sakura';
 
   static final RisiThemePreset calmMinimal = _createPreset(
     id: calmMinimalId,
@@ -270,11 +271,50 @@ class RisiThemes {
     ),
   );
 
+  static final RisiThemePreset sakura = _createPreset(
+    id: sakuraId,
+    name: 'Sakura Blossom',
+    subtitle: 'Japanese cherry blossom with drifting petals',
+    lightPrimary: const Color(0xFF9E4B64),
+    darkPrimary: const Color(0xFFE3A0B4),
+    lightPalette: const RisiPalette(
+      canvas: Color(0xFFFDF6F7),
+      cellSurface: Color(0xFFFFFFFF),
+      cellBorder: Color(0xFFEED4D9),
+      cellEmptySurface: Color(0xFFF8ECEF),
+      cellEmptyBorder: Color(0xFFE4C5CC),
+      centerSurface: Color(0xFF9E4B64),
+      centerForeground: Color(0xFFFFF8F9),
+      centerBorder: Color(0xFF833A50),
+      doneAccent: Color(0xFF4E7A5D),
+      doneTint: Color(0xFFECF4EE),
+      subtleText: Color(0xFF7D676D),
+      divider: Color(0xFFF1DCE0),
+      progressTrack: Color(0xFFF0D9DE),
+    ),
+    darkPalette: const RisiPalette(
+      canvas: Color(0xFF151114),
+      cellSurface: Color(0xFF20191E),
+      cellBorder: Color(0xFF3A2B35),
+      cellEmptySurface: Color(0xFF1A1418),
+      cellEmptyBorder: Color(0xFF31252D),
+      centerSurface: Color(0xFF4F2937),
+      centerForeground: Color(0xFFFDF0F3),
+      centerBorder: Color(0xFFC97A92),
+      doneAccent: Color(0xFF84B996),
+      doneTint: Color(0xFF1D2C22),
+      subtleText: Color(0xFFA8939B),
+      divider: Color(0xFF2D2129),
+      progressTrack: Color(0xFF33262E),
+    ),
+  );
+
   static final List<RisiThemePreset> presets = [
     calmMinimal,
     warmPaper,
     softSage,
     midnightOled,
+    sakura,
   ];
 
   static RisiThemePreset byId(String id) {

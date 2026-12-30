@@ -29,7 +29,7 @@ class SettingsViewModel extends ChangeNotifier {
   AppSettings _settings = const AppSettings();
   AppSettings get settings => _settings;
 
-  String _installedVersion = '1.2.0';
+  String _installedVersion = '1.3.0';
   String get installedVersion => _installedVersion;
 
   bool _isLoaded = false;

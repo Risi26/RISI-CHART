@@ -53,7 +53,7 @@ class UpdateService {
     } catch (_) {
       // Fallback for non-Android platforms or unit tests.
     }
-    return '1.2.0';
+    return '1.3.0';
   }
 
   /// Strips leading 'v'/'V' and optional '+build' suffix for clean comparison.

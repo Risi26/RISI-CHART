@@ -6,6 +6,7 @@ import 'package:risi_chart/domain/models/mandala_node.dart';
 import 'package:risi_chart/domain/models/mandala_project.dart';
 import 'package:risi_chart/ui/core/theme/app_theme.dart';
 import 'package:risi_chart/ui/core/widgets/delete_project_dialog.dart';
+import 'package:risi_chart/ui/core/widgets/sakura_ambient_overlay.dart';
 
 MandalaNode _node({
   required String id,
@@ -146,11 +147,12 @@ void main() {
       expect(hits[1].matchedInDescription, isTrue);
     });
 
-    test('theme presets registry contains all 4 calm presets', () {
-      expect(RisiThemes.presets.length, 4);
+    test('theme presets registry contains all 5 calm presets', () {
+      expect(RisiThemes.presets.length, 5);
       expect(RisiThemes.byId('warm_paper').id, 'warm_paper');
       expect(RisiThemes.byId('soft_sage').id, 'soft_sage');
       expect(RisiThemes.byId('midnight_oled').id, 'midnight_oled');
+      expect(RisiThemes.byId('sakura').id, 'sakura');
       expect(RisiThemes.byId('unknown_id').id, 'calm_minimal');
     });
 
@@ -239,5 +241,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(deletedResult, isTrue);
+  });
+
+  testWidgets('SakuraAmbientOverlay does not block taps when enabled', (tester) async {
+    var tapped = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: RisiThemes.sakura.light,
+        home: SakuraAmbientOverlay(
+          enabled: true,
+          child: Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => tapped = true,
+                child: const Text('Tap Me'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Tap Me'));
+    expect(tapped, isTrue);
   });
 }

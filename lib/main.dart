@@ -7,6 +7,7 @@ import 'data/services/notification_service.dart';
 import 'data/services/settings_service.dart';
 import 'data/services/update_service.dart';
 import 'ui/core/theme/app_theme.dart';
+import 'ui/core/widgets/sakura_ambient_overlay.dart';
 import 'ui/features/home/view_models/home_view_model.dart';
 import 'ui/features/home/views/home_screen.dart';
 import 'ui/features/settings/view_models/settings_view_model.dart';
@@ -67,12 +68,19 @@ class RisiChartApp extends StatelessWidget {
         final preset = RisiThemes.byId(
           settingsViewModel.settings.themePresetId,
         );
+        final isSakura = preset.id == RisiThemes.sakuraId;
         return MaterialApp(
           title: 'RISI CHART',
           debugShowCheckedModeBanner: false,
           theme: preset.light,
           darkTheme: preset.dark,
           themeMode: settingsViewModel.settings.themeMode,
+          builder: (context, child) {
+            return SakuraAmbientOverlay(
+              enabled: isSakura,
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: HomeScreen(
             viewModel: homeViewModel,
             repository: repository,

@@ -4,6 +4,7 @@ import '../../../../data/repositories/mandala_repository.dart';
 import '../../../../data/services/export_service.dart';
 import '../../../../data/services/notification_service.dart';
 import '../../../../data/services/settings_service.dart';
+import '../../../../data/services/update_service.dart';
 import '../../../../domain/models/app_settings.dart';
 
 class SettingsViewModel extends ChangeNotifier {
@@ -12,24 +13,31 @@ class SettingsViewModel extends ChangeNotifier {
     required NotificationService notificationService,
     required MandalaRepository repository,
     required ExportService exportService,
+    required UpdateService updateService,
   }) : _settingsService = settingsService,
        _notificationService = notificationService,
        _repository = repository,
-       _exportService = exportService;
+       _exportService = exportService,
+       _updateService = updateService;
 
   final SettingsService _settingsService;
   final NotificationService _notificationService;
   final MandalaRepository _repository;
   final ExportService _exportService;
+  final UpdateService _updateService;
 
   AppSettings _settings = const AppSettings();
   AppSettings get settings => _settings;
+
+  String _installedVersion = '1.2.0';
+  String get installedVersion => _installedVersion;
 
   bool _isLoaded = false;
   bool get isLoaded => _isLoaded;
 
   Future<void> load() async {
     _settings = await _settingsService.loadSettings();
+    _installedVersion = await _updateService.getInstalledVersion();
     _isLoaded = true;
     notifyListeners();
   }
@@ -127,5 +135,42 @@ class SettingsViewModel extends ChangeNotifier {
     final content = await _exportService.pickJsonBackupContent();
     if (content == null) return null;
     return _repository.importProjectsFromJson(content);
+  }
+
+  Future<void> setGithubUpdateToken(String token) async {
+    _settings = _settings.copyWith(githubUpdateToken: token.trim());
+    notifyListeners();
+    await _settingsService.saveSettings(_settings);
+  }
+
+  /// Checks GitHub Releases and returns the latest [ReleaseInfo] if newer than
+  /// the installed version, or null if already up to date.
+  Future<({ReleaseInfo? update, String latestVersion})> checkForUpdate() async {
+    final latest = await _updateService.fetchLatestRelease(
+      token: _settings.githubUpdateToken,
+    );
+    final comparison = UpdateService.compareVersions(
+      _installedVersion,
+      latest.version,
+    );
+    return (
+      update: comparison > 0 ? latest : null,
+      latestVersion: latest.version,
+    );
+  }
+
+  Future<String> downloadUpdateApk(
+    ReleaseInfo release, {
+    required void Function(double progress) onProgress,
+  }) {
+    return _updateService.downloadApk(
+      release: release,
+      token: _settings.githubUpdateToken,
+      onProgress: onProgress,
+    );
+  }
+
+  Future<bool> installUpdateApk(String apkPath) {
+    return _updateService.installApk(apkPath);
   }
 }

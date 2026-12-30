@@ -5,6 +5,7 @@ import 'data/services/database_service.dart';
 import 'data/services/export_service.dart';
 import 'data/services/notification_service.dart';
 import 'data/services/settings_service.dart';
+import 'data/services/update_service.dart';
 import 'ui/core/theme/app_theme.dart';
 import 'ui/features/home/view_models/home_view_model.dart';
 import 'ui/features/home/views/home_screen.dart';
@@ -17,6 +18,7 @@ Future<void> main() async {
   final settingsService = SettingsService();
   final notificationService = NotificationService();
   final exportService = ExportService();
+  final updateService = UpdateService();
   final repository = MandalaRepository(databaseService: databaseService);
 
   final settingsViewModel = SettingsViewModel(
@@ -24,6 +26,7 @@ Future<void> main() async {
     notificationService: notificationService,
     repository: repository,
     exportService: exportService,
+    updateService: updateService,
   );
   await settingsViewModel.load();
 

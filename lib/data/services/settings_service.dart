@@ -11,6 +11,7 @@ class SettingsService {
   static const _kReminderHour = 'reminder_hour';
   static const _kReminderMinute = 'reminder_minute';
   static const _kReminderMessage = 'reminder_message';
+  static const _kGithubUpdateToken = 'github_update_token';
 
   Future<AppSettings> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -30,6 +31,7 @@ class SettingsService {
       reminderMessage:
           prefs.getString(_kReminderMessage) ??
           'Take 2 minutes to review your Mandala goals today.',
+      githubUpdateToken: prefs.getString(_kGithubUpdateToken) ?? '',
     );
   }
 
@@ -47,5 +49,6 @@ class SettingsService {
     await prefs.setInt(_kReminderHour, settings.reminderHour);
     await prefs.setInt(_kReminderMinute, settings.reminderMinute);
     await prefs.setString(_kReminderMessage, settings.reminderMessage);
+    await prefs.setString(_kGithubUpdateToken, settings.githubUpdateToken);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:risi_chart/data/repositories/mandala_repository.dart';
+import 'package:risi_chart/data/services/update_service.dart';
 import 'package:risi_chart/domain/models/mandala_node.dart';
 import 'package:risi_chart/domain/models/mandala_project.dart';
 import 'package:risi_chart/ui/core/theme/app_theme.dart';
@@ -151,6 +152,14 @@ void main() {
       expect(RisiThemes.byId('soft_sage').id, 'soft_sage');
       expect(RisiThemes.byId('midnight_oled').id, 'midnight_oled');
       expect(RisiThemes.byId('unknown_id').id, 'calm_minimal');
+    });
+
+    test('UpdateService compares semantic versions accurately', () {
+      expect(UpdateService.normalizeVersion('v1.2.0+3'), '1.2.0');
+      expect(UpdateService.compareVersions('1.1.0', 'v1.2.0'), greaterThan(0));
+      expect(UpdateService.compareVersions('1.2.0', 'v1.10.0'), greaterThan(0));
+      expect(UpdateService.compareVersions('1.2.0', 'v1.2.0'), 0);
+      expect(UpdateService.compareVersions('2.0.0', 'v1.9.9'), lessThan(0));
     });
   });
 

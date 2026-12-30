@@ -4,7 +4,7 @@
 
 **A calm, distraction-free Mandala Chart app for turning big goals into simple daily steps — one clean 3×3 grid at a time.**
 
-![Version](https://img.shields.io/badge/version-1.1.0-2E5458?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.2.0-2E5458?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS--ready-3E7D65?style=flat-square)
 ![Storage](https://img.shields.io/badge/offline--first-100%25%20local-52606D?style=flat-square)
 ![Built with](https://img.shields.io/badge/built%20with-Flutter%20%26%20Dart-02569B?style=flat-square)
@@ -82,6 +82,7 @@ No clutter. No noise. Just the exact step you are working on right now.
 | **PNG Export (3×3 & 9×9)** | Share a crisp focused **3×3 Grid** card or a **Classic 9×9 Overview** wallpaper image of your Mandala chart. |
 | **Offline JSON Backup & Restore** | Export a single project or all projects as a JSON file, and import backups anytime without overwriting existing charts. |
 | **Custom App Icon & Splash** | Clean minimalist 3×3 RISI CHART launcher icon (Android adaptive icon) with matching Light/Dark launch screen. |
+| **In-App Updates** | Check for new releases directly inside **Settings → Updates** and install updates over your existing app without manual file copying. |
 
 ---
 
@@ -97,7 +98,7 @@ No clutter. No noise. Just the exact step you are working on right now.
 
 # Technical Overview
 
-> The section below is for developers and anyone interested in the software, tools, programming languages, and architecture behind **RISI CHART v1.1.0**.
+> The section below is for developers and anyone interested in the software, tools, programming languages, and architecture behind **RISI CHART v1.2.0**.
 
 ## Tech Stack & Tools
 
@@ -218,6 +219,38 @@ The compiled Android APK is generated at:
 ```text
 build/app/outputs/flutter-apk/app-release.apk
 ```
+
+---
+
+## Automated Cloud Releases & In-App Updates (Private Repo)
+
+RISI CHART includes a **GitHub Actions** workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) that automatically analyzes, tests, builds, signs, and publishes an APK to **GitHub Releases** whenever you push a version tag:
+
+```bash
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+### One-Time Release Signing Setup (Recommended)
+To let every new APK install cleanly **over** your existing phone app (keeping all saved charts):
+1. Generate a personal keystore once on your PC:
+   ```bash
+   keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+2. Base64-encode `upload-keystore.jks` and add these 4 secrets in **GitHub → Settings → Secrets and variables → Actions**:
+   - `ANDROID_KEYSTORE_BASE64`
+   - `ANDROID_STORE_PASSWORD`
+   - `ANDROID_KEY_ALIAS` (`upload`)
+   - `ANDROID_KEY_PASSWORD`
+
+*(Keystores and `android/key.properties` are ignored in `.gitignore` and never committed.)*
+
+### Using In-App Updates While This Repo Is Private
+1. On GitHub, go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens**.
+2. Create a read-only token scoped **only** to `Risi26/RISI-CHART` with **`Contents: Read-only`**.
+3. On your phone, open **RISI CHART → Settings → Updates → Private repo access token**, paste the token once, then tap **Check for updates** anytime.
+   - The token stays stored locally on your device.
+   - When downloading APK assets from GitHub Releases, the updater automatically strips the `Authorization` header before following redirects to object storage.
 
 ---
 

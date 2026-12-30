@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../data/services/update_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../view_models/settings_view_model.dart';
 
@@ -13,6 +14,104 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  bool _checkingUpdate = false;
+
+  Future<void> _configureUpdateToken() async {
+    final controller = TextEditingController(
+      text: widget.viewModel.settings.githubUpdateToken,
+    );
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('GitHub Read-Only Token'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Needed only while Risi26/RISI-CHART is private. Create a fine-grained token with Contents: Read-only access for this repo. It stays saved only on this phone.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: context.risi.subtleText,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(
+                labelText: 'Token',
+                hintText: 'github_pat_...',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (widget.viewModel.settings.githubUpdateToken.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(''),
+              child: const Text('Clear'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (updated != null) {
+      await widget.viewModel.setGithubUpdateToken(updated);
+    }
+  }
+
+  Future<void> _checkForUpdates() async {
+    if (_checkingUpdate) return;
+    setState(() => _checkingUpdate = true);
+
+    try {
+      final result = await widget.viewModel.checkForUpdate();
+      if (!mounted) return;
+      final update = result.update;
+      if (update == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'You are on the latest version (v${widget.viewModel.installedVersion}).',
+            ),
+          ),
+        );
+        return;
+      }
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _UpdateDownloadDialog(
+          viewModel: widget.viewModel,
+          release: update,
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Update check failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _checkingUpdate = false);
+      }
+    }
+  }
+
   Future<void> _pickTime() async {
     final current = widget.viewModel.settings.reminderTime;
     final picked = await showTimePicker(context: context, initialTime: current);
@@ -339,14 +438,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
+                    _SectionHeader(label: 'Updates (GitHub Releases)'),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: Column(
+                        children: [
+                          ListTile(
+                            leading: _checkingUpdate
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.system_update_rounded),
+                            title: const Text('Check for updates'),
+                            subtitle: Text(
+                              'Installed: v${widget.viewModel.installedVersion}',
+                            ),
+                            onTap: _checkingUpdate ? null : _checkForUpdates,
+                          ),
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.key_rounded),
+                            title: const Text('Private repo access token'),
+                            subtitle: Text(
+                              settings.githubUpdateToken.isEmpty
+                                  ? 'Not set (required for private repo)'
+                                  : 'Saved locally on this device',
+                            ),
+                            trailing: Icon(
+                              settings.githubUpdateToken.isEmpty
+                                  ? Icons.chevron_right_rounded
+                                  : Icons.check_circle_rounded,
+                              size: 19,
+                              color: settings.githubUpdateToken.isEmpty
+                                  ? palette.subtleText
+                                  : palette.doneAccent,
+                            ),
+                            onTap: _configureUpdateToken,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     _SectionHeader(label: 'About'),
                     Card(
                       margin: EdgeInsets.zero,
                       child: ListTile(
                         leading: const Icon(Icons.grid_view_rounded),
                         title: const Text('RISI CHART'),
-                        subtitle: const Text(
-                          'Version 1.1.0  •  100% offline Mandala Chart planner',
+                        subtitle: Text(
+                          'Version ${widget.viewModel.installedVersion}  •  100% offline Mandala Chart planner',
                         ),
                       ),
                     ),
@@ -357,6 +501,145 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
         ),
       ),
+    );
+  }
+}
+
+class _UpdateDownloadDialog extends StatefulWidget {
+  const _UpdateDownloadDialog({
+    required this.viewModel,
+    required this.release,
+  });
+
+  final SettingsViewModel viewModel;
+  final ReleaseInfo release;
+
+  @override
+  State<_UpdateDownloadDialog> createState() => _UpdateDownloadDialogState();
+}
+
+class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
+  bool _isDownloading = false;
+  double _progress = 0;
+  String? _downloadedPath;
+  String? _error;
+
+  String get _sizeLabel {
+    final bytes = widget.release.assetSizeBytes;
+    if (bytes <= 0) return '';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  Future<void> _downloadAndInstall() async {
+    setState(() {
+      _isDownloading = true;
+      _error = null;
+      _progress = 0;
+    });
+
+    try {
+      final path = _downloadedPath ??
+          await widget.viewModel.downloadUpdateApk(
+            widget.release,
+            onProgress: (p) {
+              if (mounted) setState(() => _progress = p);
+            },
+          );
+      if (!mounted) return;
+      setState(() {
+        _downloadedPath = path;
+        _isDownloading = false;
+      });
+
+      final launched = await widget.viewModel.installUpdateApk(path);
+      if (!mounted) return;
+      if (!launched) {
+        setState(() {
+          _error =
+              'Allow "Install unknown apps" for RISI CHART in Settings, then tap Install APK again.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isDownloading = false;
+          _error = 'Download failed: $e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.risi;
+    final notes = widget.release.releaseNotes;
+    final percent = (_progress * 100).round();
+
+    return AlertDialog(
+      title: Text('Update Available: ${widget.release.tagName}'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'v${widget.viewModel.installedVersion}  →  v${widget.release.version}${_sizeLabel.isEmpty ? '' : '  •  $_sizeLabel'}',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            if (notes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: palette.canvas,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: palette.cellBorder),
+                ),
+                child: Text(
+                  notes,
+                  style: const TextStyle(fontSize: 12.5, height: 1.4),
+                ),
+              ),
+            ],
+            if (_isDownloading) ...[
+              const SizedBox(height: 16),
+              LinearProgressIndicator(value: _progress > 0 ? _progress : null),
+              const SizedBox(height: 6),
+              Text(
+                _downloadedPath == null
+                    ? 'Downloading... $percent%'
+                    : 'Opening installer...',
+                style: TextStyle(fontSize: 12, color: palette.subtleText),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isDownloading ? null : () => Navigator.of(context).pop(),
+          child: const Text('Later'),
+        ),
+        FilledButton(
+          onPressed: _isDownloading ? null : _downloadAndInstall,
+          child: Text(_downloadedPath == null ? 'Download & Install' : 'Install APK'),
+        ),
+      ],
     );
   }
 }

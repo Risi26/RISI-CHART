@@ -141,26 +141,114 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 widget.viewModel.setThemeMode(selection.first);
                               },
                             ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.palette_outlined,
-                                  size: 18,
-                                  color: theme.colorScheme.primary,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Theme: Calm Minimal (more themes coming in future updates)',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: palette.subtleText,
+                            const SizedBox(height: 16),
+                            Text(
+                              'Color Theme',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: palette.subtleText,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ...RisiThemes.presets.map((preset) {
+                              final selected =
+                                  settings.themePresetId == preset.id;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () => widget.viewModel
+                                      .setThemePreset(preset.id),
+                                  child: AnimatedContainer(
+                                    duration:
+                                        const Duration(milliseconds: 160),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: selected
+                                          ? theme.colorScheme.primary
+                                              .withValues(alpha: 0.08)
+                                          : palette.canvas,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: selected
+                                            ? theme.colorScheme.primary
+                                            : palette.cellBorder,
+                                        width: selected ? 1.5 : 1,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        // Mini 3-color theme swatch preview
+                                        Container(
+                                          width: 36,
+                                          height: 24,
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                            border: Border.all(
+                                              color: palette.cellBorder,
+                                            ),
+                                          ),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Container(
+                                                  color: preset.swatchLight,
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Container(
+                                                  color: preset.swatchAccent,
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Container(
+                                                  color: preset.swatchDark,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                preset.name,
+                                                style: const TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              Text(
+                                                preset.subtitle,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  color: palette.subtleText,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (selected)
+                                          Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 19,
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
+                              );
+                            }),
                           ],
                         ),
                       ),
@@ -258,7 +346,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         leading: const Icon(Icons.grid_view_rounded),
                         title: const Text('RISI CHART'),
                         subtitle: const Text(
-                          'Version 1.0.0  •  100% offline Mandala Chart planner',
+                          'Version 1.1.0  •  100% offline Mandala Chart planner',
                         ),
                       ),
                     ),

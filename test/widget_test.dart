@@ -11,6 +11,7 @@ MandalaNode _node({
   String? parentId,
   int slotIndex = 0,
   String title = 'Node',
+  String description = '',
   bool isDone = false,
 }) {
   final now = DateTime(2026, 12, 30);
@@ -20,6 +21,7 @@ MandalaNode _node({
     parentId: parentId,
     slotIndex: slotIndex,
     title: title,
+    description: description,
     isDone: isDone,
     createdAt: now,
     updatedAt: now,
@@ -110,6 +112,45 @@ void main() {
       expect(decodedNode.description, node.description);
       expect(decodedNode.isDone, true);
       expect(decodedNode.colorIndex, 2);
+    });
+
+    test('searchNodes finds titles and notes across depths and ranks titles first', () {
+      final nodes = [
+        _node(id: 'root', slotIndex: -1, title: 'Life Plan'),
+        _node(
+          id: 'h',
+          parentId: 'root',
+          slotIndex: 0,
+          title: 'Health',
+          description: 'Focus on daily run',
+        ),
+        _node(
+          id: 'c',
+          parentId: 'h',
+          slotIndex: 0,
+          title: 'Morning Run',
+        ),
+      ];
+
+      final hits = MandalaRepository.searchNodes('run', nodes);
+      expect(hits.length, 2);
+      // Title match ("Morning Run") comes before description-only match ("Health")
+      expect(hits[0].node.id, 'c');
+      expect(hits[0].path.map((n) => n.title).toList(), [
+        'Life Plan',
+        'Health',
+        'Morning Run',
+      ]);
+      expect(hits[1].node.id, 'h');
+      expect(hits[1].matchedInDescription, isTrue);
+    });
+
+    test('theme presets registry contains all 4 calm presets', () {
+      expect(RisiThemes.presets.length, 4);
+      expect(RisiThemes.byId('warm_paper').id, 'warm_paper');
+      expect(RisiThemes.byId('soft_sage').id, 'soft_sage');
+      expect(RisiThemes.byId('midnight_oled').id, 'midnight_oled');
+      expect(RisiThemes.byId('unknown_id').id, 'calm_minimal');
     });
   });
 

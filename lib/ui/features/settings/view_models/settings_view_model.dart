@@ -40,6 +40,12 @@ class SettingsViewModel extends ChangeNotifier {
     await _settingsService.saveSettings(_settings);
   }
 
+  Future<void> setThemePreset(String presetId) async {
+    _settings = _settings.copyWith(themePresetId: presetId);
+    notifyListeners();
+    await _settingsService.saveSettings(_settings);
+  }
+
   /// Enables or disables the daily local reminder. Returns false if notification
   /// permission was denied by the OS.
   Future<bool> setReminderEnabled(bool enabled) async {

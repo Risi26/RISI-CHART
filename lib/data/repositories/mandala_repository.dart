@@ -572,4 +572,54 @@ class MandalaRepository {
     }
     return path.reversed.toList();
   }
+
+  /// Pure helper searching titles and hidden descriptions across every depth.
+  /// Ranks title matches before description-only matches.
+  static List<({MandalaNode node, List<MandalaNode> path, bool matchedInDescription})>
+  searchNodes(String query, List<MandalaNode> allNodes) {
+    final needle = query.trim().toLowerCase();
+    if (needle.isEmpty) return const [];
+
+    final results =
+        <
+          ({
+            MandalaNode node,
+            List<MandalaNode> path,
+            bool matchedInDescription,
+            bool matchedInTitle,
+          })
+        >[];
+
+    for (final node in allNodes) {
+      final inTitle = node.title.toLowerCase().contains(needle);
+      final inDesc = node.description.toLowerCase().contains(needle);
+      if (inTitle || inDesc) {
+        results.add((
+          node: node,
+          path: buildPathToNode(node.id, allNodes),
+          matchedInDescription: inDesc,
+          matchedInTitle: inTitle,
+        ));
+      }
+    }
+
+    results.sort((a, b) {
+      if (a.matchedInTitle != b.matchedInTitle) {
+        return a.matchedInTitle ? -1 : 1;
+      }
+      final depthCompare = a.path.length.compareTo(b.path.length);
+      if (depthCompare != 0) return depthCompare;
+      return a.node.title.toLowerCase().compareTo(b.node.title.toLowerCase());
+    });
+
+    return results
+        .map(
+          (r) => (
+            node: r.node,
+            path: r.path,
+            matchedInDescription: r.matchedInDescription,
+          ),
+        )
+        .toList();
+  }
 }

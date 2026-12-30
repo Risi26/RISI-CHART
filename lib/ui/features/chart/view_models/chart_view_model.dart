@@ -41,20 +41,29 @@ class ChartViewModel extends ChangeNotifier {
     return MandalaRepository.buildPathToNode(id, _allNodes);
   }
 
-  /// Exactly 8 surrounding slots (0..7); null means empty slot.
-  List<MandalaNode?> get surroundingSlots {
-    final centerId = _currentNodeId;
+  /// Returns the 8 surrounding slots (0..7) beneath any [parentId].
+  List<MandalaNode?> slotsFor(String parentId) {
     final slots = List<MandalaNode?>.filled(8, null);
-    if (centerId == null) return slots;
-
     for (final node in _allNodes) {
-      if (node.parentId == centerId &&
+      if (node.parentId == parentId &&
           node.slotIndex >= 0 &&
           node.slotIndex < 8) {
         slots[node.slotIndex] = node;
       }
     }
     return slots;
+  }
+
+  /// Exactly 8 surrounding slots (0..7); null means empty slot.
+  List<MandalaNode?> get surroundingSlots {
+    final centerId = _currentNodeId;
+    if (centerId == null) return List<MandalaNode?>.filled(8, null);
+    return slotsFor(centerId);
+  }
+
+  List<({MandalaNode node, List<MandalaNode> path, bool matchedInDescription})>
+  search(String query) {
+    return MandalaRepository.searchNodes(query, _allNodes);
   }
 
   NodeProgress progressFor(String nodeId) {

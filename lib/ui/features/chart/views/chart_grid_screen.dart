@@ -8,9 +8,11 @@ import '../../../../domain/models/mandala_node.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/cell_editor_sheet.dart';
 import '../../../core/widgets/description_sheet.dart';
+import '../../../core/widgets/mandala_overview_canvas.dart';
 import '../../../core/widgets/png_export_canvas.dart';
 import '../../../core/widgets/progress_pill.dart';
 import '../view_models/chart_view_model.dart';
+import 'search_nodes_sheet.dart';
 
 class ChartGridScreen extends StatefulWidget {
   const ChartGridScreen({
@@ -215,8 +217,63 @@ class _ChartGridScreenState extends State<ChartGridScreen> {
     );
   }
 
-  /// Captures the current 3x3 view off-screen at 3x resolution and shares PNG.
-  Future<void> _exportCurrentGridPng() async {
+  Future<void> _openSearch() async {
+    final target = await showSearchNodesSheet(
+      context,
+      viewModel: widget.viewModel,
+    );
+    if (target == null || !mounted) return;
+    widget.viewModel.openNode(target.id);
+  }
+
+  Future<void> _showExportOptionsSheet() async {
+    final center = widget.viewModel.currentNode;
+    if (center == null || _isExporting) return;
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Text(
+                'Export Image (PNG)',
+                style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.grid_view_rounded),
+              title: const Text('Current 3×3 Grid'),
+              subtitle: Text('Focused card for "${center.title}"'),
+              onTap: () => Navigator.of(sheetContext).pop('3x3'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.grid_on_rounded),
+              title: const Text('Classic 9×9 Overview'),
+              subtitle: const Text(
+                'Full 2-level Mandala wallpaper centered here',
+              ),
+              onTap: () => Navigator.of(sheetContext).pop('9x9'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    await _exportPng(overview9x9: choice == '9x9');
+  }
+
+  /// Captures either the current 3x3 card or classic 9x9 overview off-screen
+  /// at high resolution and opens the native share sheet.
+  Future<void> _exportPng({required bool overview9x9}) async {
     final center = widget.viewModel.currentNode;
     final project = widget.viewModel.project;
     if (center == null || project == null || _isExporting) return;
@@ -224,25 +281,36 @@ class _ChartGridScreenState extends State<ChartGridScreen> {
     setState(() => _isExporting = true);
     final boundaryKey = GlobalKey();
     final overlay = Overlay.of(context);
+    final breadcrumbs = widget.viewModel.breadcrumbPath
+        .map((n) => n.title)
+        .toList();
     late final OverlayEntry entry;
+
+    final exportWidget = overview9x9
+        ? MandalaOverviewCanvas(
+            projectName: project.name,
+            rootNode: center,
+            slotsLookup: widget.viewModel.slotsFor,
+            breadcrumbLabels: breadcrumbs,
+            progress: widget.viewModel.currentProgress,
+          )
+        : PngExportCanvas(
+            projectName: project.name,
+            centerNode: center,
+            surroundingSlots: widget.viewModel.surroundingSlots,
+            breadcrumbLabels: breadcrumbs,
+            progress: widget.viewModel.currentProgress,
+          );
 
     entry = OverlayEntry(
       builder: (_) => Positioned(
-        left: -1200,
+        left: -2000,
         top: 0,
         child: Material(
           color: Colors.transparent,
           child: RepaintBoundary(
             key: boundaryKey,
-            child: PngExportCanvas(
-              projectName: project.name,
-              centerNode: center,
-              surroundingSlots: widget.viewModel.surroundingSlots,
-              breadcrumbLabels: widget.viewModel.breadcrumbPath
-                  .map((n) => n.title)
-                  .toList(),
-              progress: widget.viewModel.currentProgress,
-            ),
+            child: exportWidget,
           ),
         ),
       ),
@@ -251,7 +319,7 @@ class _ChartGridScreenState extends State<ChartGridScreen> {
     try {
       overlay.insert(entry);
       await WidgetsBinding.instance.endOfFrame;
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
 
       final boundary =
           boundaryKey.currentContext?.findRenderObject()
@@ -260,17 +328,20 @@ class _ChartGridScreenState extends State<ChartGridScreen> {
         throw StateError('Unable to prepare image canvas.');
       }
 
-      final image = await boundary.toImage(pixelRatio: 3.0);
+      final image = await boundary.toImage(
+        pixelRatio: overview9x9 ? 2.5 : 3.0,
+      );
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
       if (byteData == null) {
         throw StateError('Unable to encode PNG.');
       }
 
+      final suffix = overview9x9 ? '9x9_overview' : center.title;
       await widget.exportService.sharePng(
         bytes: byteData.buffer.asUint8List(),
-        fileName: '${project.name}_${center.title}',
-        subject: '${project.name} - ${center.title}',
+        fileName: '${project.name}_$suffix',
+        subject: '${project.name} - $suffix',
       );
     } catch (e) {
       if (mounted) {
@@ -315,6 +386,11 @@ class _ChartGridScreenState extends State<ChartGridScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
               actions: [
+                IconButton(
+                  tooltip: 'Search project',
+                  onPressed: _openSearch,
+                  icon: const Icon(Icons.search_rounded),
+                ),
                 if (center != null)
                   IconButton(
                     tooltip: 'Description & Notes',
@@ -326,8 +402,8 @@ class _ChartGridScreenState extends State<ChartGridScreen> {
                     ),
                   ),
                 IconButton(
-                  tooltip: 'Export 3×3 as PNG',
-                  onPressed: _isExporting ? null : _exportCurrentGridPng,
+                  tooltip: 'Export PNG',
+                  onPressed: _isExporting ? null : _showExportOptionsSheet,
                   icon: _isExporting
                       ? const SizedBox(
                           width: 18,
